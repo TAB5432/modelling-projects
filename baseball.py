@@ -1,6 +1,9 @@
 from modsim import *
 import matplotlib.pyplot as plt
 from numpy import pi, deg2rad
+import pint
+
+units = pint.UnitRegistry()
 
 params = Params(
     x = 0,
@@ -46,8 +49,43 @@ def slope_func(t, state, system):
 
 def event_func(t, state, system):
     x, y, vx, vy = state
-    return y
+    return x - system.wall_distance
 
+def height_func(angle, params):
+    params = params.set(angle=angle)
+    system = make_system(params)
+
+    results, details = run_solve_ivp(system, slope_func, events=event_func)
+
+    height = results.iloc[-1].y
+    return height
+
+def range_func(angle, params):
+    params = params.set(angle=angle)
+    system = make_system(params)
+    results, details = run_solve_ivp(system, slope_func, events=event_func)
+
+    x_dis = results.iloc[-1].x
+    return x_dis
+
+def error_func(speed, params):
+    params = params.set(speed=speed)
+    optimal_height = maximize_scalar(height_func, params, bounds=[0, 90])
+
+    return optimal_height.fun - params.wall_height
+
+feet_to_meter = (1 * units.feet).to(units.meter).magnitude
+
+params = params.set(
+    wall_distance = 310 * feet_to_meter,
+    wall_height = 37 * feet_to_meter
+)
+
+res = root_scalar(error_func, params, bracket=[30, 50])
+print(res.root)
+
+#1
+"""
 system = make_system(params)
 
 results, details = run_solve_ivp(system, slope_func, events=event_func)
@@ -59,3 +97,4 @@ ylim = results.y.min(), results.y.max()
 def draw_func(t, state):
     plt.plot(state.x, state.y, "bo")
     decorate(xlabel="X Pos/m", ylabel="Y pos/m", xlim=xlim, ylim=ylim)
+"""
